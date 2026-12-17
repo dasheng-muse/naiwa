@@ -48,6 +48,11 @@
   }
   .hud .chip b { color: #ffd93d; font-weight: 900; }
   .hud .chip .heart { color: #ff5d7a; }
+  .hud .chip.star-chip { color: #ffd93d; border-color: rgba(255,217,61,.55); }
+  .star-bar { display: inline-block; vertical-align: middle; width: 90px; height: 10px;
+    margin-left: 6px; border-radius: 5px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .star-bar i { display: block; height: 100%; width: 100%; border-radius: 5px;
+    background: linear-gradient(90deg, #ffb800, #ffe14d); }
   .hud .spacer { flex: 1; }
   .hud button {
     min-height: 40px; min-width: 48px;
@@ -239,6 +244,7 @@
     <span class="chip">分数 <b id="hud-score">0</b></span>
     <span class="chip"><span class="heart">♥</span> × <b id="hud-lives">3</b></span>
     <span class="chip">武器 <b id="hud-weapon">奶滴枪</b></span>
+    <span class="chip star-chip" id="hud-star" style="display:none">★ 无敌<span class="star-bar"><i id="hud-star-fill"></i></span></span>
     <span class="spacer"></span>
     <button id="btn-mute" aria-label="声音开关">🔊</button>
     <button id="btn-pause" aria-label="暂停">⏸ 暂停</button>
@@ -268,7 +274,7 @@
 
   <div class="hint-bar">
     <b>←</b><b>→</b> 移动 &nbsp; <b>↑</b> 朝上打 &nbsp; <b>↓</b> 趴下 &nbsp; <b>J</b> 射击 &nbsp; <b>K</b> / <b>空格</b> 跳 &nbsp; <b>P</b> 暂停<br>
-    打掉天上飞的武器舱吃枪：<b>S</b> 散射 · <b>M</b> 连射 · <b>L</b> 激光 · <b>F</b> 火焰火球 · <b>R</b> 疾射强化 · <b>B</b> 护盾
+    打掉天上飞的武器舱吃枪：<b>S</b> 散射 · <b>M</b> 连射 · <b>L</b> 激光 · <b>F</b> 火焰火球 · <b>R</b> 疾射强化 · <b>B</b> 护盾 · <b>★</b> 无敌星星（15秒无敌，撞小怪直接消灭）
   </div>
 </div>
 
@@ -338,6 +344,7 @@ var LEVELS = [
     carriers: [
       { x: 850,  item: "S", y: 112 },
       { x: 1550, item: "F", y: 150 },
+      { x: 1850, item: "★", y: 118 },
       { x: 2250, item: "R", y: 105 },
       { x: 2900, item: "M", y: 145 },
       { x: 3450, item: "B", y: 112 }
@@ -380,6 +387,7 @@ var LEVELS = [
       { x: 800,  item: "M", y: 118 },
       { x: 1500, item: "L", y: 150 },
       { x: 2150, item: "F", y: 108 },
+      { x: 2450, item: "★", y: 118 },
       { x: 2750, item: "R", y: 148 },
       { x: 3300, item: "S", y: 112 },
       { x: 3800, item: "B", y: 142 }
@@ -538,6 +546,10 @@ function makeGeneratedLevel(n) {           // n = 关卡号 3..30
       y: 105 + (ci % 3) * 28
     });
   }
+  /* 无敌星星：每关至少1个，后期关卡(>=16)2个 */
+  carriers.push({ x: Math.round(length * 0.45), item: "★", y: 118 });
+  if (n >= 16) carriers.push({ x: Math.round(length * 0.75), item: "★", y: 132 });
+  carriers.sort(function (a, b) { return a.x - b.x; });
   var bd = BOSS_DEFS[idx];
   return {
     name: "第 " + n + " 关 · " + LEVEL_NAMES[idx],
@@ -571,12 +583,13 @@ var WEAPONS = {
   L: { name: "L 激光奶线", cd: 0.17 },
   F: { name: "F 火焰火球", cd: 0.23 }
 };
-var ITEM_COLORS = { S: "#ff5d7a", M: "#35c4e8", L: "#9b6bff", F: "#ff8c42", R: "#ffd93d", B: "#3ddc74" };
+var ITEM_COLORS = { S: "#ff5d7a", M: "#35c4e8", L: "#9b6bff", F: "#ff8c42", R: "#ffd93d", B: "#3ddc74", "★": "#ffcf00" };
+var STAR_TIME = 15;   // 无敌星星持续秒数
 var ITEM_NAMES = {
   S: "S 散射奶花", M: "M 疾风连射", L: "L 激光奶线",
-  F: "F 火焰火球", R: "R 疾射强化", B: "B 泡泡护盾"
+  F: "F 火焰火球", R: "R 疾射强化", B: "B 泡泡护盾", "★": "★ 无敌星星"
 };
-var BOSS_CARRIER_CYCLE = ["S", "F", "M", "L", "R", "B"];
+var BOSS_CARRIER_CYCLE = ["S", "★", "F", "M", "L", "R", "B"];
 
 /* ---------------- 游戏状态 ---------------- */
 var G_ = {
@@ -584,7 +597,7 @@ var G_ = {
   levelIndex: 0, level: null,
   score: 0, scoreAtLevelStart: 0, lives: 3,
   camera: 0, time: 0, shake: 0,
-  player: null, weapon: "N", shield: false, rapid: false,
+  player: null, weapon: "N", shield: false, rapid: false, star: 0,
   bullets: [], ebullets: [], enemies: [], particles: [], items: [], floaters: [], carriers: [],
   spawnIdx: 0, carrierIdx: 0,
   boss: null, bossActive: false, bossDeadTimer: 0, bossCarrierT: 0, bossCarrierIdx: 0,
@@ -617,7 +630,7 @@ function loadLevel(idx, keepProgress) {
   };
   if (!keepProgress) { G_.score = 0; G_.lives = G_.konami ? 30 : 3; }
   G_.scoreAtLevelStart = G_.score;
-  G_.camera = 0; G_.weapon = "N"; G_.shield = false; G_.rapid = false;
+  G_.camera = 0; G_.weapon = "N"; G_.shield = false; G_.rapid = false; G_.star = 0;
   G_.bullets = []; G_.ebullets = []; G_.enemies = [];
   G_.particles = []; G_.items = []; G_.floaters = []; G_.carriers = [];
   G_.spawnIdx = 0; G_.carrierIdx = 0;
@@ -807,6 +820,17 @@ function updateHUD() {
   el("hud-lives").textContent = Math.max(0, G_.lives);
   el("hud-weapon").textContent = WEAPONS[G_.weapon].name +
     (G_.rapid ? " +R疾射" : "") + (G_.shield ? " +护盾" : "");
+  updateStarHUD();
+}
+function updateStarHUD() {
+  var chip = el("hud-star");
+  if (!chip) return;
+  if (G_.star > 0) {
+    chip.style.display = "";
+    el("hud-star-fill").style.width = Math.max(0, Math.min(100, G_.star / STAR_TIME * 100)) + "%";
+  } else {
+    chip.style.display = "none";
+  }
 }
 var toastTimer = null;
 function toast(msg) {
@@ -867,7 +891,7 @@ function showTitle() {
       '<b>←→</b> 移动 · <b>↑</b> 朝上打 · <b>↓</b> 趴下 · <b>J</b> 射击 · <b>K / 空格</b> 跳（手机用屏幕按键，可多指同按）<br>' +
       '打掉天上飞的武器舱吃枪：<span class="w-s">S 散射</span> <span class="w-m">M 连射</span> ' +
       '<span class="w-l">L 激光</span> <span class="w-f">F 火焰火球</span> <span class="w-r">R 疾射强化</span> ' +
-      '<span class="w-b">B 护盾</span>，被打中武器会掉回奶滴枪<br>' +
+      '<span class="w-b">B 护盾</span> <span style="color:#ffd93d">★ 无敌星星（15秒无敌，撞小怪直接消灭）</span>，被打中武器会掉回奶滴枪<br>' +
       '通关一关解锁下一关，进度自动保存；每打穿一个世界（5关）奖励一条命<br>' +
       '老玩家秘籍：上上下下左右左右 J K' +
     '</div>'
@@ -1093,6 +1117,7 @@ function applyGravityAndLand(ent, dt, grav) {
 /* ---------------- 玩家受伤/死亡 ---------------- */
 function hurtPlayer() {
   var p = G_.player;
+  if (G_.star > 0) return;   // 无敌星星：不掉血、不消耗护盾
   if (p.invincible > 0 || p.dead || G_.mode !== "playing") return;
   if (G_.shield) {
     G_.shield = false; p.invincible = 1.6; updateHUD();
@@ -1107,7 +1132,7 @@ function killPlayer() {
   var p = G_.player;
   if (p.dead) return;
   p.dead = true; p.deadTimer = 1.1;
-  G_.weapon = "N"; G_.shield = false; G_.rapid = false; updateHUD();
+  G_.weapon = "N"; G_.shield = false; G_.rapid = false; G_.star = 0; updateHUD();
   explode(p.x + p.w / 2, p.y + p.h / 2, ["#ffd1dc", "#fff7e0", "#7ee8fa"], 26, 300);
   SFX.hurt(); SFX.boom();
   G_.shake = Math.max(G_.shake, 6);
@@ -1145,6 +1170,16 @@ function update(dt) {
     if (p.deadTimer <= 0) respawnPlayer();
   } else {
     p.invincible = Math.max(0, p.invincible - dt);
+    if (G_.star > 0) {
+      G_.star -= dt;
+      if (G_.star <= 0) { G_.star = 0; toast("★ 无敌结束，小心！"); }
+      updateStarHUD();
+      if (Math.random() < 0.6) {   // 金色星尘尾迹
+        G_.particles.push({ x: p.x + Math.random() * p.w, y: p.y + Math.random() * p.h,
+                            vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 60,
+                            life: 0.45, t: 0, r: 2.5 + Math.random() * 2.5, color: "#ffd93d" });
+      }
+    }
     p.fireCd -= dt;
     var move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     p.prone = keys.down && p.grounded && move === 0;
@@ -1230,7 +1265,12 @@ function update(dt) {
     });
     if (!p.dead && Math.abs(it.x - (p.x + p.w / 2)) < 38 && Math.abs(it.y - (p.y + p.h / 2)) < 48) {
       it.dead = true;
-      if (it.kind === "B") { G_.shield = true; toast("🫧 B 泡泡护盾！能挡一击"); }
+      if (it.kind === "★") {
+        G_.star = STAR_TIME;
+        toast("★ 无敌星星！15秒无敌，撞谁谁没！");
+        explode(it.x, it.y, ["#ffd93d", "#fff7e0", "#ffffff"], 22, 260);
+      }
+      else if (it.kind === "B") { G_.shield = true; toast("🫧 B 泡泡护盾！能挡一击"); }
       else if (it.kind === "R") {
         G_.rapid = true;
         toast("⚡ R 疾射强化！射速弹速大涨（叠在当前枪上）");
@@ -1301,10 +1341,18 @@ function update(dt) {
     }
     if (e.y > H + 120) e.dead = true;
     // 撞到玩家
-    if (!p.dead && p.invincible <= 0) {
+    if (!p.dead && (p.invincible <= 0 || G_.star > 0)) {
       var pb = p.prone ? { x: p.x - 8, y: p.y + p.h - 22, w: p.w + 20, h: 22 }
                        : { x: p.x + 5, y: p.y + 6, w: p.w - 10, h: p.h - 8 };
-      if (overlap(pb, e)) hurtPlayer();
+      if (overlap(pb, e)) {
+        if (G_.star > 0) {   // 无敌撞小怪：直接消灭
+          e.dead = true;
+          addScore(e.score, e.x + e.w / 2, e.y - 6);
+          explode(e.x + e.w / 2, e.y + e.h / 2, ["#ffd93d", "#fff7e0", "#ffffff"], 20, 300);
+          SFX.boom();
+          G_.shake = Math.max(G_.shake, 3);
+        } else hurtPlayer();
+      }
     }
   });
   G_.enemies = G_.enemies.filter(function (e) { return !e.dead && e.x > G_.camera - 260; });
@@ -1371,18 +1419,8 @@ function update(dt) {
         // 弱点核心双倍伤害
         var core = bossCore(boss);
         var dmg = b.dmg * (Math.hypot(b.x - core.x, b.y - core.y) < core.r + 8 ? 2 : 1);
-        boss.hp -= dmg; boss.flash = 0.07;
-        SFX.bossHit();
         explode(b.x, b.y, ["#ffe259", "#ffffff"], 3, 130);
-        if (boss.hp <= 0) {
-          boss.dead = true; G_.bossDeadTimer = 1.8;
-          G_.ebullets = [];
-          explode(boss.x + boss.w / 2, boss.y + boss.h / 2,
-                  ["#ffd93d", "#ff8c42", "#ff5d7a", "#ffffff"], 60, 420);
-          SFX.bigBoom();
-          G_.shake = 14;
-          toast("💥 " + boss.name + " 被打爆啦！");
-        }
+        damageBoss(dmg);
       }
     }
   });
@@ -1392,11 +1430,13 @@ function update(dt) {
   G_.ebullets.forEach(function (b) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.x < G_.camera - 70 || b.x > G_.camera + W + 70 || b.y < -70 || b.y > H + 70) { b.dead = true; return; }
-    if (!p.dead && p.invincible <= 0) {
+    if (!p.dead && (p.invincible <= 0 || G_.star > 0)) {
       var pb = p.prone ? { x: p.x - 8, y: p.y + p.h - 20, w: p.w + 20, h: 20 }
                        : { x: p.x + 6, y: p.y + 8, w: p.w - 12, h: p.h - 12 };
       if (b.x > pb.x && b.x < pb.x + pb.w && b.y > pb.y && b.y < pb.y + pb.h) {
-        b.dead = true; hurtPlayer();
+        b.dead = true;
+        if (G_.star > 0) explode(b.x, b.y, ["#ffd93d", "#ffffff"], 5, 140);
+        else hurtPlayer();
       }
     }
   });
@@ -1406,6 +1446,21 @@ function update(dt) {
   G_.shake = Math.max(0, G_.shake - dt * 26);
 }
 
+function damageBoss(dmg) {
+  var boss = G_.boss;
+  if (!boss || boss.dead) return;
+  boss.hp -= dmg; boss.flash = 0.07;
+  SFX.bossHit();
+  if (boss.hp <= 0) {
+    boss.dead = true; G_.bossDeadTimer = 1.8;
+    G_.ebullets = [];
+    explode(boss.x + boss.w / 2, boss.y + boss.h / 2,
+            ["#ffd93d", "#ff8c42", "#ff5d7a", "#ffffff"], 60, 420);
+    SFX.bigBoom();
+    G_.shake = 14;
+    toast("💥 " + boss.name + " 被打爆啦！");
+  }
+}
 function bossCore(boss) {
   if (boss.kind === "crab") return { x: boss.x + 62, y: boss.y + 78, r: 27 };
   return { x: boss.x + boss.w / 2, y: boss.y + 84, r: 30 };
@@ -1459,12 +1514,22 @@ function updateBoss(dt, pcx, pcy) {
   // 抛射弹重力
   G_.ebullets.forEach(function (b) { if (b.grav) b.vy += b.grav * dt; });
   // 撞到玩家
-  if (!p.dead && p.invincible <= 0) {
+  boss.starHitT = Math.max(0, (boss.starHitT || 0) - dt);
+  if (!p.dead && (p.invincible <= 0 || G_.star > 0)) {
     var pb = { x: p.x + 5, y: p.y + 6, w: p.w - 10, h: p.h - 8 };
     var bb = boss.kind === "crab"
       ? { x: boss.x + 10, y: boss.y + 40, w: boss.w - 20, h: boss.h - 40 }
       : { x: boss.x + 26, y: boss.y + 26, w: boss.w - 52, h: boss.h - 40 };
-    if (overlap(pb, bb)) hurtPlayer();
+    if (G_.star > 0) { bb.x -= 56; bb.w += 56; }   // 无敌贴身判定放宽（螃蟹有防穿墙钳制，贴不到本体）
+    if (overlap(pb, bb)) {
+      if (G_.star > 0) {   // 无敌撞 Boss：只持续扣血，不秒杀
+        if (boss.starHitT <= 0) {
+          boss.starHitT = 0.25;
+          explode(p.x + p.w / 2, p.y + p.h / 2, ["#ffd93d", "#ffffff"], 8, 200);
+          damageBoss(3);
+        }
+      } else hurtPlayer();
+    }
   }
 }
 function updateParticles(dt) {
@@ -1742,7 +1807,7 @@ function drawPlatforms(theme, cam) {
 function drawPlayer(cam) {
   var p = G_.player;
   if (p.dead) return;
-  if (p.invincible > 0 && Math.floor(G_.time * 14) % 2 === 0) ctx.globalAlpha = 0.35;
+  if (G_.star <= 0 && p.invincible > 0 && Math.floor(G_.time * 14) % 2 === 0) ctx.globalAlpha = 0.35;
   var cx = p.x - cam + p.w / 2;
   var bottom = p.y + p.h;
   var moving = (keys.left || keys.right) && p.grounded && !p.prone;
@@ -1850,6 +1915,24 @@ function drawPlayer(cam) {
     ctx.beginPath(); ctx.arc(cx, bottom - 34, 42 + Math.sin(G_.time * 5) * 2.5, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
     circle(cx - 16, bottom - 58, 6, "rgba(255,255,255,.55)");
+  }
+  // 无敌星星：金色闪烁光晕 + 星星环绕
+  if (G_.star > 0) {
+    var pulse = 0.5 + Math.sin(G_.time * 12) * 0.5;
+    var glow = ctx.createRadialGradient(cx, bottom - 34, 6, cx, bottom - 34, 58);
+    glow.addColorStop(0, "rgba(255,217,61," + (0.38 + pulse * 0.25) + ")");
+    glow.addColorStop(1, "rgba(255,217,61,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, bottom - 34, 58, 0, Math.PI * 2); ctx.fill();
+    if (Math.floor(G_.time * 10) % 2 === 0) {   // 金色闪烁描边
+      ctx.strokeStyle = "rgba(255,207,0,.95)"; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.ellipse(cx, bottom - 34, 30, 46, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (var si = 0; si < 5; si++) {            // 5颗星星绕圈
+      var sa = G_.time * 4.2 + si * Math.PI * 2 / 5;
+      drawStar(cx + Math.cos(sa) * 44, bottom - 34 + Math.sin(sa) * 34,
+               8 + Math.sin(G_.time * 8 + si) * 1.6, "#ffd93d", sa);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -2081,6 +2164,24 @@ function drawBoss(cam) {
 /* ----- 补给舱 / 道具 / 子弹 / 粒子 ----- */
 /* 飞行武器舱（魂斗罗同款飞鹰补给）：带翅膀的胶囊舱，舱里装着一把枪，
    枪的颜色和字母就是吃到的武器，打掉它枪会掉下来 */
+function drawStar(x, y, r, color, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (var i = 0; i < 10; i++) {
+    var rad = i % 2 === 0 ? r : r * 0.48;
+    var a = -Math.PI / 2 + i * Math.PI / 5;
+    if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+}
+function drawItemIcon(x, y, scale, color, kind) {
+  if (kind === "★") drawStar(x, y, 13 * scale, "#ffd93d", Math.sin(G_.time * 4) * 0.25);
+  else drawGunIcon(x, y, scale, color);
+}
 function drawGunIcon(x, y, scale, color) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   ctx.fillStyle = color;
@@ -2133,7 +2234,7 @@ function drawCarrier(c, cam) {
   // 舱窗里的枪
   ctx.fillStyle = "rgba(20,24,54,.88)";
   ctx.beginPath(); ctx.ellipse(x - 6, y, 23, 13, 0, 0, Math.PI * 2); ctx.fill();
-  drawGunIcon(x - 6, y - 1, 1.05, col);
+  drawItemIcon(x - 6, y - 1, 1.05, col, c.item);
   // 字母徽章
   circle(x + 30, y - 19, 12.5, col);
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.4;
@@ -2151,7 +2252,7 @@ function drawItem(it, cam) {
   ctx.fillStyle = "#26221f"; rr(x - 19, y - 16, 38, 32, 9); ctx.fill();
   ctx.strokeStyle = ITEM_COLORS[it.kind]; ctx.lineWidth = 3;
   rr(x - 19, y - 16, 38, 32, 9); ctx.stroke();
-  drawGunIcon(x, y - 2, 0.95, ITEM_COLORS[it.kind]);
+  drawItemIcon(x, y - 2, 0.95, ITEM_COLORS[it.kind], it.kind);
   circle(x + 17, y - 15, 10.5, ITEM_COLORS[it.kind]);
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(x + 17, y - 15, 10.5, 0, Math.PI * 2); ctx.stroke();

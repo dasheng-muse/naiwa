@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>网页版魂斗罗</title>
+<title>奶娃突击队 · 30关</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -115,6 +115,15 @@
     border: 1.5px solid rgba(255,255,255,.35); font-size: 14px; font-weight: 800;
   }
   .level-pick button:active { background: rgba(255,217,61,.3); }
+  .world-label { width: 100%; margin-top: 10px; font-size: 13px; font-weight: 900; color: #ffd93d; letter-spacing: .12em; }
+  .level-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 6px; width: min(680px, 96%); }
+  .level-grid button { min-height: 38px; padding: 4px 2px; border-radius: 10px; cursor: pointer;
+    background: rgba(13,13,36,.55); color: #d9d6ff; border: 1.5px solid rgba(255,255,255,.35);
+    font-size: 13px; font-weight: 800; }
+  .level-grid button.cleared { border-color: #3ddc74; color: #9dffb0; }
+  .level-grid button.locked { opacity: .38; cursor: not-allowed; }
+  .level-grid button:active:not(.locked) { background: rgba(255,217,61,.3); }
+  @media (max-width: 640px) { .level-grid { grid-template-columns: repeat(6, 1fr); } .level-grid button { min-height: 34px; font-size: 12px; } }
   .howto {
     margin-top: 18px; font-size: clamp(12px, 2.2vw, 14.5px); line-height: 1.75; color: #cfccf5;
     background: rgba(10,10,38,.5); border: 1px solid rgba(255,255,255,.16);
@@ -266,7 +275,7 @@
 <script>
 "use strict";
 /* ============================================================
-   奶娃突击队 —— 网页横版射击（共 2 关，结构可扩展）
+   奶娃突击队 —— 网页横版射击（共 30 关，6 个世界）
    ★ 新增关卡：往下面 LEVELS 数组里再加一个对象即可，
      写好 theme / platforms / spawns / carriers / boss 就能玩，
      引擎代码不用改。
@@ -379,6 +388,180 @@ var LEVELS = [
   }
 ];
 
+/* ============================================================
+   第 3~30 关：按世界生成（每 5 关一个世界，共 6 个世界）
+   第 1~2 关为原版手写配置，原样保留在上面的 LEVELS 里。
+   世界：1 丛林雪原(1-5) 2 沙漠(6-10) 3 深海(11-15)
+         4 太空(16-20) 5 火山(21-25) 6 终焉奶瓶王城(26-30)
+   难度随关卡递增：敌人数量/血量/速度/开火频率、Boss 血量/
+   弹幕密度/弹速/召唤频率全部按关卡序号缩放。
+   ============================================================ */
+var WORLDS = [
+  { label: "世界一 · 丛林雪原", decor: "tree", night: false,
+    skies: [["#4aa8dd","#cdeffd"],["#3f9e8f","#d8f7e3"],["#5db9e8","#e8fbff"],["#2e7d6b","#c9f2d8"],["#1f6f5a","#ffe9b0"]],
+    far: "#7fb8a4", mid: "#4e9464", sun: "#fff3b0",
+    groundTop: "#57b24a", groundBody: "#7a4a2b", groundDark: "#5d371e", platTop: "#c98d54", platBody: "#8a5a33" },
+  { label: "世界二 · 黄沙大漠", decor: "cactus", night: false,
+    skies: [["#f7b733","#fde9c8"],["#fc4a1a","#ffd9a0"],["#e88ca0","#ffe3c2"],["#d96c33","#f7d08a"],["#b83a2e","#ffb26b"]],
+    far: "#e0a458", mid: "#c47f3a", sun: "#fff0b3",
+    groundTop: "#f2c14e", groundBody: "#b97a35", groundDark: "#8f5a24", platTop: "#e8a04c", platBody: "#9c6224" },
+  { label: "世界三 · 深海珊瑚", decor: "coral", night: true,
+    skies: [["#0b3d66","#146b8a"],["#082f52","#0f5e7a"],["#062544","#0d4d6e"],["#041c38","#0a4060"],["#03152c","#083452"]],
+    far: "#0e4a6e", mid: "#0a3854", sun: "#bdf3ff",
+    groundTop: "#2ec4b6", groundBody: "#14506e", groundDark: "#0d3a52", platTop: "#ff8fa3", platBody: "#7a4a6e" },
+  { label: "世界四 · 星际太空", decor: "space", night: true,
+    skies: [["#141438","#3a2a6e"],["#101030","#33245e"],["#0c0c28","#2c1e52"],["#080820","#241846"],["#050518","#1c123c"]],
+    far: "#2c2c5e", mid: "#1e1e46", sun: "#f4f1ff",
+    groundTop: "#9a9ac8", groundBody: "#3c3c66", groundDark: "#2a2a4c", platTop: "#7ee8fa", platBody: "#3a4a7a" },
+  { label: "世界五 · 熔火火山", decor: "volcano", night: true,
+    skies: [["#3a1420","#8a2a1e"],["#33101c","#7c2418"],["#2c0d18","#6e1e14"],["#240a14","#601810"],["#1c0710","#521208"]],
+    far: "#5e2018", mid: "#421610", sun: "#ffb26b",
+    groundTop: "#ff8c42", groundBody: "#4a2420", groundDark: "#331612", platTop: "#e63946", platBody: "#5e2a26" },
+  { label: "世界六 · 终焉奶瓶王城", decor: "castle", night: true,
+    skies: [["#241a4a","#5a3a8a"],["#201644","#52347e"],["#1c123e","#4a2e72"],["#180e36","#422866"],["#12082a","#341c54"]],
+    far: "#3c2a66", mid: "#2c1e4e", sun: "#ffe9f4",
+    groundTop: "#c39bff", groundBody: "#4a3566", groundDark: "#36254c", platTop: "#ffd93d", platBody: "#6e4a2a" }
+];
+var LEVEL_NAMES = [
+  null, null,
+  "丛林深处藤桥", "丛林瀑布哨站", "丛林古树王座",
+  "沙漠奶瓶驿站", "黄沙裂谷", "仙人掌迷宫", "沙暴金字塔", "烈日沙丘王座",
+  "深海珊瑚礁", "海底沉船", "水母洞窟", "深渊海沟", "珊瑚宫殿",
+  "太空奶瓶站", "小行星带", "月面基地", "星云航线", "母舰核心",
+  "火山灰平原", "熔岩河", "黑曜石洞", "喷发山口", "熔火王座",
+  "王城外墙", "糖果王城大街", "奶瓶城堡回廊", "王座前厅", "终焉奶瓶王座"
+];
+/* Boss：复用 crab(地面钳形) / ufo(浮空飞碟) 两套机制，换名换色换弹幕参数 */
+var BOSS_DEFS = [
+  null, null,
+  { kind: "crab", name: "藤甲巨蟹", color: "#2f9e44", color2: "#94d82d" },
+  { kind: "ufo",  name: "瀑布浮空母舰", color: "#1971c2", color2: "#66d9e8" },
+  { kind: "crab", name: "古树钳王", color: "#5c3d1e", color2: "#a9743a" },
+  { kind: "crab", name: "沙蝎钳机", color: "#e8a04c", color2: "#f2c14e" },
+  { kind: "ufo",  name: "裂谷巡逻飞碟", color: "#d96c33", color2: "#ffd9a0" },
+  { kind: "crab", name: "仙人掌甲蟹", color: "#2b8a3e", color2: "#69db7c" },
+  { kind: "ufo",  name: "金字塔浮空炮台", color: "#b8860b", color2: "#ffe259" },
+  { kind: "crab", name: "烈日沙丘蟹王", color: "#c2255c", color2: "#ff8c42" },
+  { kind: "crab", name: "珊瑚钳蟹", color: "#ff6b9d", color2: "#ffb3c7" },
+  { kind: "ufo",  name: "沉船幽灵飞碟", color: "#0f5e7a", color2: "#7ee8fa" },
+  { kind: "crab", name: "水母洞窟蟹", color: "#9b5de5", color2: "#e0aaff" },
+  { kind: "ufo",  name: "深渊母舰", color: "#123a6e", color2: "#4dabf7" },
+  { kind: "crab", name: "珊瑚宫殿蟹王", color: "#e63946", color2: "#ff8fa3" },
+  { kind: "ufo",  name: "奶瓶站守卫飞碟", color: "#5a6b9e", color2: "#bdf3ff" },
+  { kind: "crab", name: "小行星钳机", color: "#868e96", color2: "#ced4da" },
+  { kind: "ufo",  name: "月面基地母舰", color: "#748ffc", color2: "#dbe4ff" },
+  { kind: "crab", name: "星云甲蟹", color: "#7048e8", color2: "#b197fc" },
+  { kind: "ufo",  name: "母舰核心章鱼王", color: "#862e9c", color2: "#e599f7" },
+  { kind: "crab", name: "火山灰甲蟹", color: "#495057", color2: "#ff8c42" },
+  { kind: "ufo",  name: "熔岩浮空炮台", color: "#a61e1e", color2: "#ffb26b" },
+  { kind: "crab", name: "黑曜石钳王", color: "#212529", color2: "#e63946" },
+  { kind: "ufo",  name: "喷发山口母舰", color: "#7c2d12", color2: "#ffd93d" },
+  { kind: "crab", name: "熔火蟹王", color: "#d62828", color2: "#ffba08" },
+  { kind: "crab", name: "王城门卫甲蟹", color: "#5f3dc4", color2: "#ffd93d" },
+  { kind: "ufo",  name: "糖果王城飞碟", color: "#c2255c", color2: "#fcc2d7" },
+  { kind: "crab", name: "城堡回廊钳机", color: "#364fc7", color2: "#91a7ff" },
+  { kind: "ufo",  name: "王座前厅母舰", color: "#862e9c", color2: "#ffd93d" },
+  { kind: "crab", name: "终焉奶瓶蟹皇", color: "#1c123c", color2: "#ffd93d" }
+];
+function seededRng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeGeneratedLevel(n) {           // n = 关卡号 3..30
+  var idx = n - 1, world = Math.floor(idx / 5), inWorld = idx % 5;
+  var wd = WORLDS[world], rng = seededRng(n * 7919 + 13);
+  var length = 4400 + idx * 60;            // 第30关 6140
+  var sky = wd.skies[inWorld];
+  var theme = {
+    skyTop: sky[0], skyBot: sky[1], sun: wd.sun, far: wd.far, mid: wd.mid,
+    decor: wd.decor, night: wd.night,
+    groundTop: wd.groundTop, groundBody: wd.groundBody, groundDark: wd.groundDark,
+    platTop: wd.platTop, platBody: wd.platBody
+  };
+  /* 地面段 + 坑 + 桥（Boss 竞技场最后 1150 全平地） */
+  var platforms = [], grounds = [], x = 0;
+  while (x < length - 1150) {
+    var gw = 720 + Math.floor(rng() * 240);
+    if (x + gw > length - 1150) gw = length - 1150 - x;
+    platforms.push(G(x, gw)); grounds.push([x, x + gw]);
+    x += gw;
+    if (x >= length - 1150) break;
+    var gap = 80 + Math.floor(rng() * 45);              // 坑宽 80~124，可跳过
+    if (world >= 1 && rng() < 0.45) platforms.push(MP(x - 6, 402, 112, 30, 1.3 + idx * 0.02));
+    else platforms.push(P(x - 8, 408, gap + 16));
+    x += gap;
+  }
+  platforms.push(G(length - 1150, 1150)); grounds.push([length - 1150, length]);
+  /* 浮空平台 */
+  var platYs = [352, 278, 338, 292];
+  for (var px = 420, pi = 0; px < length - 700; px += 480 + Math.floor(rng() * 90), pi++) {
+    platforms.push(P(px, platYs[pi % 4], 140 + Math.floor(rng() * 45)));
+  }
+  platforms.push(P(length - 620, 352, 170));
+  function snapToGround(sx) {                            // 地面敌人别刷进坑里
+    for (var i = 0; i < grounds.length; i++) {
+      if (sx >= grounds[i][0] + 30 && sx <= grounds[i][1] - 40) return sx;
+      if (sx < grounds[i][0]) return grounds[i][0] + 60;
+    }
+    return length - 1000;
+  }
+  /* 敌人：数量随关卡涨，种类池随世界解锁 */
+  var pool = ["runner", "runner", "shooter", "drone", "runner", "shooter", "turret"];
+  if (n >= 4) pool.push("frog", "drone");
+  if (n >= 7) pool.push("heavy", "frog");
+  if (n >= 12) pool.push("heavy", "turret", "drone");
+  if (n >= 20) pool.push("heavy", "shooter");
+  var count = 15 + Math.round(idx * 0.9);               // 第3关17只 → 第30关41只
+  var spawns = [];
+  for (var i2 = 0; i2 < count; i2++) {
+    var sx2 = 650 + (length - 1750) * (i2 / Math.max(1, count - 1)) + (rng() - 0.5) * 120;
+    var type = pool[Math.floor(rng() * pool.length)];
+    var sp = { x: Math.round(sx2), type: type };
+    if (type === "drone") sp.y = 120 + Math.floor(rng() * 90);
+    else if (type === "turret") { sp.x = snapToGround(sp.x); sp.y = 470; }
+    else sp.x = snapToGround(sp.x);
+    spawns.push(sp);
+  }
+  spawns.sort(function (a, b) { return a.x - b.x; });
+  /* 武器舱 */
+  var items = ["S", "M", "F", "L", "R", "B"];
+  var carriers = [], cCount = 5 + (n >= 15 ? 2 : n >= 8 ? 1 : 0);
+  for (var ci = 0; ci < cCount; ci++) {
+    carriers.push({
+      x: Math.round(800 + (length - 1900) * (ci / Math.max(1, cCount - 1))),
+      item: items[(ci + n) % items.length],
+      y: 105 + (ci % 3) * 28
+    });
+  }
+  var bd = BOSS_DEFS[idx];
+  return {
+    name: "第 " + n + " 关 · " + LEVEL_NAMES[idx],
+    short: "第 " + n + " 关 " + LEVEL_NAMES[idx],
+    world: wd.label, length: length, theme: theme,
+    platforms: platforms, spawns: spawns, carriers: carriers,
+    diff: {                                   // 敌人难度缩放
+      hpMul: 1 + idx * 0.06,                  // 血量 第30关 ×2.74
+      speedMul: 1 + idx * 0.018,              // 速度 第30关 ×1.52
+      fireMul: Math.max(0.6, 1 - idx * 0.012) // 开火间隔 第30关 ×0.65
+    },
+    boss: {
+      kind: bd.kind, name: bd.name, color: bd.color, color2: bd.color2,
+      hp: 110 + idx * 16,                     // 第3关142 → 第30关574
+      fireMul: Math.max(0.55, 1 - idx * 0.014),
+      bulletSpeed: 248 + idx * 3,
+      spread: bd.kind === "crab" ? (n >= 18 ? 5 : 3) : Math.min(9, 5 + Math.floor(idx / 7)),
+      spawnInterval: Math.max(4.5, 7.5 - idx * 0.1),
+      spawnType: bd.kind === "crab" ? (n >= 16 ? "frog" : "runner") : "drone"
+    }
+  };
+}
+for (var _ln = 3; _ln <= 30; _ln++) LEVELS.push(makeGeneratedLevel(_ln));
+
 /* 魂斗罗经典武器全套：S 散射 / M 连射 / L 激光 / F 火焰火球 /
    R 疾射强化（叠在当前枪上，射速+弹速）/ B 护盾 */
 var WEAPONS = {
@@ -428,7 +611,9 @@ function loadLevel(idx, keepProgress) {
     platforms: src.platforms.map(function (p) {
       var c = {}; for (var k in p) c[k] = p[k]; return c;
     }),
-    spawns: src.spawns, carriers: src.carriers, boss: src.boss
+    spawns: src.spawns, carriers: src.carriers, boss: src.boss,
+    world: src.world || "世界一 · 丛林雪原",
+    diff: src.diff || { hpMul: 1, speedMul: 1, fireMul: 1 }
   };
   if (!keepProgress) { G_.score = 0; G_.lives = G_.konami ? 30 : 3; }
   G_.scoreAtLevelStart = G_.score;
@@ -636,51 +821,94 @@ function showOverlay(html) {
   o.innerHTML = html;
   o.classList.remove("hidden");
 }
+
+/* ---------------- 进度存档（localStorage 解锁） ---------------- */
+var PROGRESS_KEY = "naiwa30_progress_v1";
+function loadProgress() {
+  try {
+    var raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) { var d = JSON.parse(raw); if (d && typeof d.unlocked === "number") return d; }
+  } catch (e) {}
+  return { unlocked: 0, cleared: [] };
+}
+function saveProgress(d) { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(d)); } catch (e) {} }
+function markCleared(idx) {
+  var d = loadProgress();
+  if (d.cleared.indexOf(idx) < 0) d.cleared.push(idx);
+  d.unlocked = Math.max(d.unlocked, Math.min(idx + 1, LEVELS.length - 1));
+  saveProgress(d);
+  return d;
+}
 function showTitle() {
   G_.mode = "title";
   loadLevel(0, false);
-  var pick = LEVELS.map(function (lv, i) {
-    return '<button data-level="' + i + '">' + lv.short + '</button>';
-  }).join("");
+  var prog = loadProgress();
+  var continueIdx = Math.min(prog.unlocked, LEVELS.length - 1);
+  var allCleared = prog.cleared.length >= LEVELS.length;
+  var grid = "";
+  for (var wI = 0; wI < 6; wI++) {
+    grid += '<div class="world-label">' + WORLDS[wI].label + '</div><div class="level-grid">';
+    for (var li = wI * 5; li < wI * 5 + 5; li++) {
+      var locked = li > prog.unlocked;
+      var cleared = prog.cleared.indexOf(li) >= 0;
+      grid += '<button data-level="' + li + '"' + (locked ? ' disabled class="locked"' : cleared ? ' class="cleared"' : '') +
+        ' title="' + LEVELS[li].name + '">' + (locked ? "🔒" : (li + 1) + (cleared ? " ✓" : "")) + '</button>';
+    }
+    grid += '</div>';
+  }
   showOverlay(
     '<h1>奶娃<span class="accent">突击队</span></h1>' +
-    '<p class="sub">奶宝抱奶瓶枪冲关 · 共 ' + LEVELS.length + ' 关，每关一个大 Boss · 苹果/安卓手机、电脑都能玩</p>' +
-    '<div class="btn-row"><button class="big-btn" id="ov-start">▶ 开始战斗</button></div>' +
-    '<div class="level-pick">' + pick + '</div>' +
+    '<p class="sub">奶宝抱奶瓶枪冲关 · 共 ' + LEVELS.length + ' 关 / 6 个世界，每关一个大 Boss · 已通关 ' + prog.cleared.length + '/' + LEVELS.length + '</p>' +
+    '<div class="btn-row"><button class="big-btn" id="ov-start">' +
+      (allCleared ? "🏆 已全通关 · 再来一局" : continueIdx > 0 ? "▶ 继续第 " + (continueIdx + 1) + " 关" : "▶ 开始战斗") +
+    '</button>' + (continueIdx > 0 && !allCleared ? '<button class="ghost-btn" id="ov-restart">从第1关开始</button>' : '') + '</div>' +
+    grid +
     '<div class="howto">' +
       '<b>←→</b> 移动 · <b>↑</b> 朝上打 · <b>↓</b> 趴下 · <b>J</b> 射击 · <b>K / 空格</b> 跳（手机用屏幕按键，可多指同按）<br>' +
       '打掉天上飞的武器舱吃枪：<span class="w-s">S 散射</span> <span class="w-m">M 连射</span> ' +
       '<span class="w-l">L 激光</span> <span class="w-f">F 火焰火球</span> <span class="w-r">R 疾射强化</span> ' +
       '<span class="w-b">B 护盾</span>，被打中武器会掉回奶滴枪<br>' +
-      '📱 苹果手机：Safari 打开就能玩，横屏画面最大；分享 → 添加到主屏幕可全屏<br>' +
+      '通关一关解锁下一关，进度自动保存；每打穿一个世界（5关）奖励一条命<br>' +
       '老玩家秘籍：上上下下左右左右 J K' +
     '</div>'
   );
-  el("ov-start").addEventListener("click", function () { startGame(0); });
+  el("ov-start").addEventListener("click", function () { startGame(allCleared ? 0 : continueIdx); });
+  var rb = el("ov-restart");
+  if (rb) rb.addEventListener("click", function () { startGame(0); });
   el("overlay").querySelectorAll("[data-level]").forEach(function (b) {
-    b.addEventListener("click", function () { startGame(parseInt(b.getAttribute("data-level"), 10)); });
+    b.addEventListener("click", function () {
+      var idx = parseInt(b.getAttribute("data-level"), 10);
+      if (idx <= loadProgress().unlocked) startGame(idx);
+    });
   });
 }
 function showClear() {
+  markCleared(G_.levelIndex);
   var last = G_.levelIndex >= LEVELS.length - 1;
   if (last) {
     G_.mode = "win";
     showOverlay(
-      '<h1>🏆 通关啦！</h1>' +
-      '<p class="sub">奶宝打穿了全部 ' + LEVELS.length + ' 关，奶瓶防线守住了</p>' +
-      '<div class="score-line">最终分数 ' + G_.score + '</div>' +
+      '<h1>🏆 终焉王座攻陷！</h1>' +
+      '<p class="sub">奶宝打穿了全部 30 关 / 6 个世界，终焉奶瓶蟹皇倒下了！<br>' +
+      '丛林、沙漠、深海、太空、火山、王城——奶瓶防线全线守住，<br>' +
+      '奶宝抱着奶瓶枪，坐在王座上喝了口奶：天下太平啦 🍼</p>' +
+      '<div class="score-line">最终分数 ' + G_.score + ' · 剩余命 ×' + G_.lives + '</div>' +
       '<div class="btn-row"><button class="big-btn" id="ov-again">再来一局</button>' +
-      '<button class="ghost-btn" id="ov-title">回标题</button></div>'
+      '<button class="ghost-btn" id="ov-title">回标题选关</button></div>'
     );
     el("ov-again").addEventListener("click", function () { startGame(0); });
     el("ov-title").addEventListener("click", showTitle);
   } else {
+    var worldDone = (G_.levelIndex + 1) % 5 === 0;
+    if (worldDone) G_.lives += 1;
     G_.mode = "clear";
     showOverlay(
-      '<h1>关卡<span class="accent">完成！</span></h1>' +
-      '<p class="sub">' + G_.level.name + ' 已突破</p>' +
-      '<div class="score-line">分数 ' + G_.score + ' · 剩余命 ×' + G_.lives + '</div>' +
-      '<div class="btn-row"><button class="big-btn" id="ov-next">进入' + LEVELS[G_.levelIndex + 1].short + ' ▶</button></div>'
+      '<h1>' + (worldDone ? '🎉 世界打穿！' : '关卡<span class="accent">完成！</span>') + '</h1>' +
+      '<p class="sub">' + G_.level.name + ' 已突破' +
+        (worldDone ? '<br>' + G_.level.world + ' 全线打穿，奖励一条命！下一站：' + LEVELS[G_.levelIndex + 1].world : '') + '</p>' +
+      '<div class="score-line">分数 ' + G_.score + ' · 剩余命 ×' + G_.lives + ' · 进度 ' + (G_.levelIndex + 1) + '/' + LEVELS.length + '</div>' +
+      '<div class="btn-row"><button class="big-btn" id="ov-next">进入' + LEVELS[G_.levelIndex + 1].short + ' ▶</button>' +
+      '<button class="ghost-btn" id="ov-title">回标题选关</button></div>'
     );
     el("ov-next").addEventListener("click", function () {
       initAudio();
@@ -689,6 +917,7 @@ function showClear() {
       hideOverlay();
       toast(G_.level.name);
     });
+    el("ov-title").addEventListener("click", showTitle);
   }
 }
 function showGameOver() {
@@ -762,11 +991,23 @@ function spawnEnemy(s) {
   if (s.type === "drone")   { base.w = 40; base.h = 26; base.y = s.y || 150; base.baseY = base.y; base.hp = 1; base.score = 150; }
   if (s.type === "frog")    { base.w = 40; base.h = 34; base.y = 436; base.hp = 2; base.score = 200; base.hopT = 0.4; }
   if (s.type === "heavy")   { base.w = 52; base.h = 66; base.y = 404; base.hp = 8; base.score = 500; }
+  var diff = (G_.level && G_.level.diff) || { hpMul: 1, speedMul: 1, fireMul: 1 };
+  base.hp = Math.max(1, Math.round(base.hp * diff.hpMul));
+  base.maxHp = base.hp;
+  base.speedMul = diff.speedMul;
+  base.fireMul = diff.fireMul;
   G_.enemies.push(base);
 }
 function spawnBoss() {
   var cfg = G_.level.boss, L = G_.level.length;
   G_.bossActive = true;
+  var bp = {
+    color: cfg.color || null, color2: cfg.color2 || null,
+    fireMul: cfg.fireMul || 1, bulletSpeed: cfg.bulletSpeed || 248,
+    spread: cfg.spread || (cfg.kind === "crab" ? 3 : 5),
+    spawnInterval: cfg.spawnInterval || 7,
+    spawnType: cfg.spawnType || (cfg.kind === "crab" ? "runner" : "drone")
+  };
   if (cfg.kind === "crab") {
     G_.boss = { kind: "crab", name: cfg.name, x: L - 270, y: 300, w: 190, h: 170,
                 hp: cfg.hp, maxHp: cfg.hp, t: 0, fireT: 1.2, spawnT: 6, flash: 0, dead: false };
@@ -774,6 +1015,7 @@ function spawnBoss() {
     G_.boss = { kind: "ufo", name: cfg.name, x: L - 330, y: 110, w: 210, h: 120,
                 hp: cfg.hp, maxHp: cfg.hp, t: 0, fireT: 1.4, spawnT: 7, flash: 0, dead: false, baseX: L - 330 };
   }
+  for (var bk in bp) G_.boss[bk] = bp[bk];
   G_.bossCarrierT = 5;   // Boss 战里武器舱也会定期飞来送枪
   toast("⚠ " + cfg.name + " 出现了！");
   beep(98, 0.5, "sawtooth", 0.08, 65);
@@ -1007,7 +1249,7 @@ function update(dt) {
     var ecx = e.x + e.w / 2, ecy = e.y + e.h / 2;
     var dirToPlayer = pcx >= ecx ? 1 : -1;
     if (e.type === "runner") {
-      e.x += dirToPlayer * 118 * dt;
+      e.x += dirToPlayer * 118 * (e.speedMul || 1) * dt;
       e.face = dirToPlayer;
       applyGravityAndLand(e, dt);
     } else if (e.type === "shooter") {
@@ -1015,7 +1257,7 @@ function update(dt) {
       applyGravityAndLand(e, dt);
       e.fireT -= dt;
       if (e.fireT <= 0 && Math.abs(pcx - ecx) < 560 && !p.dead) {
-        e.fireT = 1.9;
+        e.fireT = 1.9 * (e.fireMul || 1);
         enemyShoot(ecx + dirToPlayer * 20, e.y + 18, pcx, pcy, 228);
         beep(520, 0.08, "square", 0.02, 260);
       }
@@ -1023,16 +1265,16 @@ function update(dt) {
       e.angle = Math.atan2(pcy - ecy, pcx - ecx);
       e.fireT -= dt;
       if (e.fireT <= 0 && Math.abs(pcx - ecx) < 600 && !p.dead) {
-        e.fireT = 2.15;
+        e.fireT = 2.15 * (e.fireMul || 1);
         enemyShootAngle(ecx + Math.cos(e.angle) * 26, ecy + Math.sin(e.angle) * 26, e.angle, 242);
         beep(460, 0.08, "square", 0.02, 220);
       }
     } else if (e.type === "drone") {
-      e.x -= 96 * dt;
+      e.x -= 96 * (e.speedMul || 1) * dt;
       e.y = e.baseY + Math.sin(e.t * 3.4) * 26;
       e.fireT -= dt;
       if (e.fireT <= 0 && Math.abs(pcx - ecx) < 430 && !p.dead) {
-        e.fireT = 2.6;
+        e.fireT = 2.6 * (e.fireMul || 1);
         enemyShoot(ecx, e.y + e.h, pcx, pcy, 215);
       }
     } else if (e.type === "frog") {
@@ -1040,16 +1282,16 @@ function update(dt) {
       e.face = dirToPlayer;
       if (e.grounded) {
         e.hopT -= dt;
-        if (e.hopT <= 0) { e.hopT = 0.85; e.vy = -470; e.vx = dirToPlayer * 150; }
+        if (e.hopT <= 0) { e.hopT = 0.85 * (e.fireMul || 1); e.vy = -470; e.vx = dirToPlayer * 150 * (e.speedMul || 1); }
       }
       if (!e.grounded) e.x += (e.vx || 0) * dt;
     } else if (e.type === "heavy") {
       e.face = dirToPlayer;
-      if (Math.abs(pcx - ecx) > 300) e.x += dirToPlayer * 52 * dt;
+      if (Math.abs(pcx - ecx) > 300) e.x += dirToPlayer * 52 * (e.speedMul || 1) * dt;
       applyGravityAndLand(e, dt);
       e.fireT -= dt;
       if (e.fireT <= 0 && Math.abs(pcx - ecx) < 620 && !p.dead) {
-        e.fireT = 2.4;
+        e.fireT = 2.4 * (e.fireMul || 1);
         var base = Math.atan2(pcy - (e.y + 26), pcx - ecx);
         [-0.22, 0, 0.22].forEach(function (off) {
           enemyShootAngle(ecx + dirToPlayer * 30, e.y + 26, base + off, 225);
@@ -1176,11 +1418,14 @@ function updateBoss(dt, pcx, pcy) {
   if (boss.kind === "crab") {
     boss.fireT -= dt;
     if (boss.fireT <= 0 && !p.dead) {
-      boss.fireT = enraged ? 1.05 : 1.45;
+      boss.fireT = (enraged ? 1.05 : 1.45) * (boss.fireMul || 1);
       // 钳子三连发 + 偶尔抛射
       var clawX = boss.x + 26, clawY = boss.y + 128;
       var base = Math.atan2(pcy - clawY, pcx - clawX);
-      [-0.18, 0, 0.18].forEach(function (off) { enemyShootAngle(clawX, clawY, base + off, 248); });
+      var cn = boss.spread || 3;
+      for (var ci2 = 0; ci2 < cn; ci2++) {
+        enemyShootAngle(clawX, clawY, base + (ci2 - (cn - 1) / 2) * 0.18, boss.bulletSpeed || 248);
+      }
       if (Math.random() < 0.55) {
         G_.ebullets.push({ x: core.x, y: boss.y + 8, vx: -160 - Math.random() * 130,
                            vy: -330, r: 8, grav: 620 });
@@ -1189,25 +1434,25 @@ function updateBoss(dt, pcx, pcy) {
     }
     boss.spawnT -= dt;
     if (boss.spawnT <= 0) {
-      boss.spawnT = 7;
-      spawnEnemy({ x: boss.x - 60, type: "runner" });
+      boss.spawnT = boss.spawnInterval || 7;
+      spawnEnemy({ x: boss.x - 60, type: boss.spawnType || "runner" });
     }
   } else { /* ufo */
     boss.x = boss.baseX + Math.sin(boss.t * (enraged ? 0.85 : 0.55)) * 130;
     boss.y = 104 + Math.sin(boss.t * 1.7) * 34;
     boss.fireT -= dt;
     if (boss.fireT <= 0 && !p.dead) {
-      boss.fireT = enraged ? 1.15 : 1.6;
+      boss.fireT = (enraged ? 1.15 : 1.6) * (boss.fireMul || 1);
       var baseA = Math.atan2(pcy - core.y, pcx - core.x);
-      var n = enraged ? 7 : 5;
+      var n = (boss.spread || 5) + (enraged ? 2 : 0);
       for (var i = 0; i < n; i++) {
-        enemyShootAngle(core.x, core.y, baseA + (i - (n - 1) / 2) * 0.21, 232);
+        enemyShootAngle(core.x, core.y, baseA + (i - (n - 1) / 2) * 0.21, (boss.bulletSpeed || 248) - 16);
       }
       beep(300, 0.12, "sawtooth", 0.03, 150);
     }
     boss.spawnT -= dt;
     if (boss.spawnT <= 0) {
-      boss.spawnT = 8;
+      boss.spawnT = (boss.spawnInterval || 7) + 1;
       spawnEnemy({ x: boss.x + 60, type: "drone", y: boss.y + 130 });
     }
   }
@@ -1255,7 +1500,7 @@ function drawBackground(theme, cam) {
   grad.addColorStop(0, theme.skyTop); grad.addColorStop(1, theme.skyBot);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-  var night = theme.decor === "factory";
+  var night = theme.night || theme.decor === "factory";
   // 太阳 / 月亮
   circle(W - 150 - cam * 0.02 % 60, 86, night ? 34 : 44, theme.sun);
   if (night) {
@@ -1293,7 +1538,11 @@ function drawBackground(theme, cam) {
   ctx.lineTo(W, 470); ctx.closePath(); ctx.fill();
   // 中景
   ctx.fillStyle = theme.mid;
-  if (night) {
+  if (theme.decor === "coral" || theme.decor === "space" || theme.decor === "castle" ||
+      theme.decor === "volcano" || theme.decor === "cactus") {
+    drawThemeMidground(theme, cam);
+    drawThemeParticles(theme);
+  } else if (night) {
     // 工厂剪影：厂房 + 烟囱 + 亮窗
     for (var b = 0; b < 6; b++) {
       var bx = ((b * 340 - cam * 0.55) % (W + 380) + W + 380) % (W + 380) - 190;
@@ -1322,6 +1571,109 @@ function drawBackground(theme, cam) {
       ctx.lineTo(x2, 408 - Math.abs(Math.sin(wx3 * 0.006 + 2)) * 66);
     }
     ctx.lineTo(W, 470); ctx.closePath(); ctx.fill();
+  }
+}
+
+
+/* 新主题中景：沙漠仙人掌 / 深海珊瑚 / 太空行星 / 火山 / 王城塔楼 */
+function drawThemeMidground(theme, cam) {
+  ctx.fillStyle = theme.mid;
+  ctx.beginPath(); ctx.moveTo(0, 470);
+  for (var x = 0; x <= W; x += 40) {
+    var wx = x + cam * 0.55;
+    ctx.lineTo(x, 420 - Math.abs(Math.sin(wx * 0.005 + 1)) * 54);
+  }
+  ctx.lineTo(W, 470); ctx.closePath(); ctx.fill();
+  for (var b = 0; b < 5; b++) {
+    var bx = ((b * 360 + hash(b + 3) * 120 - cam * 0.55) % (W + 420) + W + 420) % (W + 420) - 210;
+    if (theme.decor === "cactus") {
+      var ch = 90 + hash(b + 7) * 70;
+      ctx.fillStyle = "#2b8a3e";
+      rr(bx, 470 - ch, 22, ch, 11); ctx.fill();
+      rr(bx - 26, 470 - ch + 34, 16, 44, 8); ctx.fill();
+      rr(bx - 26, 470 - ch + 62, 30, 14, 7); ctx.fill();
+      rr(bx + 32, 470 - ch + 20, 16, 52, 8); ctx.fill();
+      rr(bx + 18, 470 - ch + 58, 30, 14, 7); ctx.fill();
+      circle(bx + 11, 470 - ch - 4, 7, "#ff8fa3");
+    } else if (theme.decor === "coral") {
+      ctx.strokeStyle = b % 2 ? "#ff8fa3" : "#ffa8a8"; ctx.lineWidth = 10; ctx.lineCap = "round";
+      for (var br = -1; br <= 1; br++) {
+        ctx.beginPath(); ctx.moveTo(bx, 470);
+        ctx.quadraticCurveTo(bx + br * 26, 420, bx + br * 44, 372 + hash(b + br) * 36);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#2ec4b6"; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(bx + 70, 470);
+      ctx.quadraticCurveTo(bx + 70 + Math.sin(G_.time * 1.6 + b) * 16, 400, bx + 62, 336);
+      ctx.stroke();
+    } else if (theme.decor === "space") {
+      if (b === 1) {   // 大行星 + 光环
+        circle(bx + 60, 128, 54, "#748ffc");
+        circle(bx + 42, 110, 15, "rgba(255,255,255,.3)");
+        ctx.strokeStyle = "rgba(190,220,255,.75)"; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.ellipse(bx + 60, 134, 96, 22, -0.28, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = theme.far;
+      ctx.beginPath(); ctx.ellipse(bx, 452, 52 + hash(b) * 30, 20, 0, 0, Math.PI * 2); ctx.fill();
+      circle(bx - 18, 446, 8, "rgba(0,0,0,.3)"); circle(bx + 22, 452, 6, "rgba(0,0,0,.3)");
+    } else if (theme.decor === "volcano") {
+      if (b % 2 === 0) {
+        var vh = 190 + hash(b + 5) * 70;
+        ctx.fillStyle = theme.far;
+        ctx.beginPath();
+        ctx.moveTo(bx - 150, 470); ctx.lineTo(bx - 34, 470 - vh);
+        ctx.lineTo(bx + 34, 470 - vh); ctx.lineTo(bx + 150, 470);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ff6b35";
+        ctx.beginPath(); ctx.ellipse(bx, 470 - vh, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(255,140,66,.9)"; ctx.lineWidth = 7; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(bx, 470 - vh + 4);
+        ctx.quadraticCurveTo(bx + 26, 470 - vh + 70, bx + 12, 470 - 30); ctx.stroke();
+      }
+    } else if (theme.decor === "castle") {
+      var th2 = 170 + hash(b + 9) * 90;
+      ctx.fillStyle = theme.mid;
+      ctx.fillRect(bx, 470 - th2, 92, th2);
+      ctx.beginPath();
+      ctx.moveTo(bx - 10, 470 - th2); ctx.lineTo(bx + 46, 470 - th2 - 74);
+      ctx.lineTo(bx + 102, 470 - th2); ctx.closePath();
+      ctx.fillStyle = "#862e9c"; ctx.fill();
+      ctx.fillStyle = "rgba(255,217,61,.9)";
+      for (var wy2 = 0; wy2 < 3; wy2++) {
+        if (hash(b * 17 + wy2) > 0.3) ctx.fillRect(bx + 16 + (wy2 % 2) * 38, 470 - th2 + 26 + wy2 * 44, 17, 24);
+      }
+      ctx.strokeStyle = "#ffd93d"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(bx + 46, 470 - th2 - 74); ctx.lineTo(bx + 46, 470 - th2 - 100); ctx.stroke();
+      ctx.fillStyle = "#ff5d7a";
+      ctx.beginPath(); ctx.moveTo(bx + 46, 470 - th2 - 100);
+      ctx.lineTo(bx + 46 + 26 + Math.sin(G_.time * 6 + b) * 4, 470 - th2 - 92);
+      ctx.lineTo(bx + 46, 470 - th2 - 84); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawThemeParticles(theme) {
+  var i, px, py;
+  if (theme.decor === "coral") {          // 气泡上浮
+    ctx.strokeStyle = "rgba(190,240,255,.65)"; ctx.lineWidth = 1.8;
+    for (i = 0; i < 36; i++) {
+      px = (hash(i + 400) * W + Math.sin(G_.time * 1.4 + i) * 12 + W) % W;
+      py = H - ((hash(i + 500) * H + G_.time * (26 + hash(i) * 30)) % H);
+      ctx.beginPath(); ctx.arc(px, py, 2 + hash(i + 8) * 4, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (theme.decor === "volcano") { // 火星上飘
+    for (i = 0; i < 42; i++) {
+      px = (hash(i + 600) * W + Math.sin(G_.time * 2 + i) * 18 + W) % W;
+      py = H - ((hash(i + 700) * H + G_.time * (42 + hash(i) * 46)) % H);
+      circle(px, py, 1.6 + hash(i + 4) * 2.2, i % 3 ? "#ffb26b" : "#ff6b35");
+    }
+  } else if (theme.decor === "cactus") {  // 风沙
+    ctx.strokeStyle = "rgba(255,230,180,.5)"; ctx.lineWidth = 2;
+    for (i = 0; i < 26; i++) {
+      px = (hash(i + 800) * (W + 160) - G_.time * (70 + hash(i) * 60)) % (W + 160);
+      if (px < -80) px += W + 160;
+      py = 120 + hash(i + 900) * 320;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 34, py - 3); ctx.stroke();
+    }
   }
 }
 
@@ -1617,7 +1969,7 @@ function drawEnemy(e, cam) {
     });
     // 血条
     ctx.fillStyle = "rgba(0,0,0,.45)"; rr(x, y - 12, e.w, 6, 3); ctx.fill();
-    ctx.fillStyle = "#ff5d7a"; rr(x, y - 12, e.w * Math.max(0, e.hp / 8), 6, 3); ctx.fill();
+    ctx.fillStyle = "#ff5d7a"; rr(x, y - 12, e.w * Math.max(0, e.hp / (e.maxHp || 8)), 6, 3); ctx.fill();
   }
   ctx.restore();
 }
@@ -1630,11 +1982,12 @@ function drawBoss(cam) {
   var flash = boss.flash > 0;
   var core = bossCore(boss);
   var coreX = core.x - cam, coreY = core.y;
+  var bc = boss.color, bc2 = boss.color2;   // 换色（原版两关无 color 字段，走默认色）
   ctx.save();
   if (boss.kind === "crab") {
     var legSwing = Math.sin(boss.t * 6) * 6;
     // 腿
-    ctx.strokeStyle = flash ? "#fff" : "#8d2b2b"; ctx.lineWidth = 11; ctx.lineCap = "round";
+    ctx.strokeStyle = flash ? "#fff" : (bc || "#8d2b2b"); ctx.lineWidth = 11; ctx.lineCap = "round";
     for (var i = 0; i < 3; i++) {
       var lx = x + 66 + i * 44;
       ctx.beginPath(); ctx.moveTo(lx, y + 128);
@@ -1643,18 +1996,18 @@ function drawBoss(cam) {
     }
     // 大钳子（左钳朝玩家）
     var clawBob = Math.sin(boss.t * 2.6) * 9;
-    ctx.fillStyle = flash ? "#fff" : "#d62828";
+    ctx.fillStyle = flash ? "#fff" : (bc || "#d62828");
     ctx.beginPath(); ctx.ellipse(x + 34, y + 118 + clawBob, 36, 27, -0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = flash ? "#fff" : "#f77f00";
+    ctx.fillStyle = flash ? "#fff" : (bc2 || "#f77f00");
     ctx.beginPath(); ctx.ellipse(x + 12, y + 102 + clawBob, 22, 13, -0.9, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(x + 16, y + 136 + clawBob, 20, 12, 0.5, 0, Math.PI * 2); ctx.fill();
     // 右钳
-    ctx.fillStyle = flash ? "#fff" : "#d62828";
+    ctx.fillStyle = flash ? "#fff" : (bc || "#d62828");
     ctx.beginPath(); ctx.ellipse(x + 178, y + 104 - clawBob, 30, 24, 0.5, 0, Math.PI * 2); ctx.fill();
     // 甲壳身体
-    ctx.fillStyle = flash ? "#fff" : "#e63946";
+    ctx.fillStyle = flash ? "#fff" : (bc || "#e63946");
     ctx.beginPath(); ctx.ellipse(x + 104, y + 92, 86, 58, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = flash ? "#fff" : "#f4845f";
+    ctx.fillStyle = flash ? "#fff" : (bc2 || "#f4845f");
     ctx.beginPath(); ctx.ellipse(x + 104, y + 74, 66, 38, 0, 0, Math.PI * 2); ctx.fill();
     // 铆钉
     ctx.fillStyle = "rgba(0,0,0,.25)";
@@ -1662,7 +2015,7 @@ function drawBoss(cam) {
       circle(x + pt[0], y + pt[1], 4.5, "rgba(0,0,0,.25)");
     });
     // 眼柄
-    ctx.strokeStyle = flash ? "#fff" : "#8d2b2b"; ctx.lineWidth = 7;
+    ctx.strokeStyle = flash ? "#fff" : (bc || "#8d2b2b"); ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(x + 84, y + 44); ctx.lineTo(x + 76, y + 14); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + 124, y + 44); ctx.lineTo(x + 132, y + 14); ctx.stroke();
     circle(x + 74, y + 12, 13, "#ffffff"); circle(x + 134, y + 12, 13, "#ffffff");
@@ -1671,14 +2024,14 @@ function drawBoss(cam) {
   } else { /* ufo 章鱼飞碟 */
     var hover = Math.sin(boss.t * 2.2) * 4;
     // 触手
-    ctx.strokeStyle = flash ? "#fff" : "#7b2d8b"; ctx.lineWidth = 13; ctx.lineCap = "round";
+    ctx.strokeStyle = flash ? "#fff" : (bc || "#7b2d8b"); ctx.lineWidth = 13; ctx.lineCap = "round";
     for (var ti = 0; ti < 5; ti++) {
       var tx = x + 36 + ti * 36;
       var sway = Math.sin(boss.t * 3.4 + ti * 1.3) * 13;
       ctx.beginPath(); ctx.moveTo(tx, y + 78 + hover);
       ctx.quadraticCurveTo(tx + sway, y + 104 + hover, tx + sway * 1.6, y + 122 + hover);
       ctx.stroke();
-      circle(tx + sway * 1.6, y + 122 + hover, 8, flash ? "#fff" : "#c77dff");
+      circle(tx + sway * 1.6, y + 122 + hover, 8, flash ? "#fff" : (bc2 || "#c77dff"));
     }
     // 飞碟盘
     ctx.fillStyle = flash ? "#fff" : "#5a6b9e";
@@ -1692,7 +2045,7 @@ function drawBoss(cam) {
       circle(lx2, y + 80 + hover, 6, on ? "#ffd93d" : "#ff5d7a");
     }
     // 玻璃罩 + 章鱼头
-    ctx.fillStyle = flash ? "#fff" : "#9b5de5";
+    ctx.fillStyle = flash ? "#fff" : (bc || "#9b5de5");
     ctx.beginPath(); ctx.ellipse(x + 105, y + 40 + hover, 44, 38, 0, Math.PI, Math.PI * 2); ctx.fill();
     ctx.fillRect(x + 61, y + 38 + hover, 88, 14);
     circle(x + 88, y + 34 + hover, 9, "#ffffff"); circle(x + 122, y + 34 + hover, 9, "#ffffff");

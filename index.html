@@ -48,6 +48,9 @@
   }
   .hud .chip b { color: #ffd93d; font-weight: 900; }
   .hud .chip .heart { color: #ff5d7a; }
+  .hud .hearts { letter-spacing: 1px; font-size: 15px; }
+  .hud .hearts .on { color: #ff5d7a; text-shadow: 0 0 6px rgba(255,93,122,.65); }
+  .hud .hearts .off { color: rgba(255,255,255,.28); }
   .hud .chip.star-chip { color: #ffd93d; border-color: rgba(255,217,61,.55); }
   .star-bar { display: inline-block; vertical-align: middle; width: 90px; height: 10px;
     margin-left: 6px; border-radius: 5px; background: rgba(255,255,255,.15); overflow: hidden; }
@@ -242,7 +245,7 @@
   <div class="hud">
     <span class="chip" id="hud-level">第 1 关</span>
     <span class="chip">分数 <b id="hud-score">0</b></span>
-    <span class="chip"><span class="heart">♥</span> × <b id="hud-lives">3</b></span>
+    <span class="chip" title="血量"><span class="hearts" id="hud-hearts"></span> <span style="opacity:.75">命×<b id="hud-lives">3</b></span></span>
     <span class="chip">武器 <b id="hud-weapon">奶滴枪</b></span>
     <span class="chip star-chip" id="hud-star" style="display:none">★ 无敌<span class="star-bar"><i id="hud-star-fill"></i></span></span>
     <span class="spacer"></span>
@@ -592,10 +595,11 @@ var ITEM_NAMES = {
 var BOSS_CARRIER_CYCLE = ["S", "★", "F", "M", "L", "R", "B"];
 
 /* ---------------- 游戏状态 ---------------- */
+var MAX_HP = 5;   // 每关 5 颗心，过关进下一关回满
 var G_ = {
   mode: "title",           // title | playing | paused | clear | over | win
   levelIndex: 0, level: null,
-  score: 0, scoreAtLevelStart: 0, lives: 3,
+  score: 0, scoreAtLevelStart: 0, lives: 3, hp: 5,
   camera: 0, time: 0, shake: 0,
   player: null, weapon: "N", shield: false, rapid: false, star: 0,
   bullets: [], ebullets: [], enemies: [], particles: [], items: [], floaters: [], carriers: [],
@@ -630,6 +634,7 @@ function loadLevel(idx, keepProgress) {
   };
   if (!keepProgress) { G_.score = 0; G_.lives = G_.konami ? 30 : 3; }
   G_.scoreAtLevelStart = G_.score;
+  G_.hp = MAX_HP;   // 每关开始血量加满（过关进下一关同样回满 5）
   G_.camera = 0; G_.weapon = "N"; G_.shield = false; G_.rapid = false; G_.star = 0;
   G_.bullets = []; G_.ebullets = []; G_.enemies = [];
   G_.particles = []; G_.items = []; G_.floaters = []; G_.carriers = [];
@@ -818,6 +823,10 @@ function updateHUD() {
   el("hud-level").textContent = G_.level ? G_.level.name : "第 1 关";
   el("hud-score").textContent = G_.score;
   el("hud-lives").textContent = Math.max(0, G_.lives);
+  var hearts = "";
+  for (var hi = 0; hi < MAX_HP; hi++)
+    hearts += '<span class="' + (hi < G_.hp ? "on" : "off") + '">♥</span>';
+  el("hud-hearts").innerHTML = hearts;
   el("hud-weapon").textContent = WEAPONS[G_.weapon].name +
     (G_.rapid ? " +R疾射" : "") + (G_.shield ? " +护盾" : "");
   updateStarHUD();
@@ -891,7 +900,7 @@ function showTitle() {
       '<b>←→</b> 移动 · <b>↑</b> 朝上打 · <b>↓</b> 趴下 · <b>J</b> 射击 · <b>K / 空格</b> 跳（手机用屏幕按键，可多指同按）<br>' +
       '打掉天上飞的武器舱吃枪：<span class="w-s">S 散射</span> <span class="w-m">M 连射</span> ' +
       '<span class="w-l">L 激光</span> <span class="w-f">F 火焰火球</span> <span class="w-r">R 疾射强化</span> ' +
-      '<span class="w-b">B 护盾</span> <span style="color:#ffd93d">★ 无敌星星（15秒无敌，撞小怪直接消灭）</span>，被打中武器会掉回奶滴枪<br>' +
+      '<span class="w-b">B 护盾</span> <span style="color:#ffd93d">★ 无敌星星（15秒无敌，撞小怪直接消灭）</span>，每关 <span style="color:#ff5d7a">♥♥♥♥♥ 5颗心</span>，受伤扣1颗、过关回满，5颗扣完才丢一条命<br>' +
       '通关一关解锁下一关，进度自动保存；每打穿一个世界（5关）奖励一条命<br>' +
       '老玩家秘籍：上上下下左右左右 J K' +
     '</div>'
@@ -930,7 +939,7 @@ function showClear() {
       '<h1>' + (worldDone ? '🎉 世界打穿！' : '关卡<span class="accent">完成！</span>') + '</h1>' +
       '<p class="sub">' + G_.level.name + ' 已突破' +
         (worldDone ? '<br>' + G_.level.world + ' 全线打穿，奖励一条命！下一站：' + LEVELS[G_.levelIndex + 1].world : '') + '</p>' +
-      '<div class="score-line">分数 ' + G_.score + ' · 剩余命 ×' + G_.lives + ' · 进度 ' + (G_.levelIndex + 1) + '/' + LEVELS.length + '</div>' +
+      '<div class="score-line">分数 ' + G_.score + ' · 剩余命 ×' + G_.lives + ' · 进度 ' + (G_.levelIndex + 1) + '/' + LEVELS.length + ' · 下一关血量回满 ♥♥♥♥♥</div>' +
       '<div class="btn-row"><button class="big-btn" id="ov-next">进入' + LEVELS[G_.levelIndex + 1].short + ' ▶</button>' +
       '<button class="ghost-btn" id="ov-title">回标题选关</button></div>'
     );
@@ -1126,7 +1135,25 @@ function hurtPlayer() {
     SFX.power();
     return;
   }
-  killPlayer();
+  G_.hp--; p.invincible = 1.4;
+  explode(p.x + p.w / 2, p.y + p.h / 2, ["#ff5d7a", "#ffffff"], 12, 200);
+  SFX.hurt(); G_.shake = Math.max(G_.shake, 4);
+  if (G_.hp <= 0) { G_.hp = 0; updateHUD(); killPlayer(); return; }
+  toast("受伤！剩余血量 " + "♥".repeat(G_.hp) + "（" + G_.hp + "/" + MAX_HP + "）");
+  updateHUD();
+}
+function fallInPit() {
+  var p = G_.player;
+  if (p.dead) return;
+  if (G_.star <= 0) G_.hp--;   // 掉坑扣1颗心（无敌星星期间不扣），不直接丢命
+  if (G_.hp <= 0) { G_.hp = 0; updateHUD(); killPlayer(); return; }
+  var x = G_.bossActive ? G_.level.length - 760 : Math.max(G_.checkpoint, G_.camera + 70);
+  G_.player = newPlayer(x, 300);
+  G_.player.invincible = 2;
+  G_.ebullets = [];
+  toast(G_.star > 0 ? "无敌星星护体，掉坑不扣血！" :
+        "掉坑了！剩余血量 " + "♥".repeat(G_.hp) + "（" + G_.hp + "/" + MAX_HP + "）");
+  SFX.hurt(); updateHUD();
 }
 function killPlayer() {
   var p = G_.player;
@@ -1138,7 +1165,7 @@ function killPlayer() {
   G_.shake = Math.max(G_.shake, 6);
 }
 function respawnPlayer() {
-  G_.lives--; updateHUD();
+  G_.lives--; G_.hp = MAX_HP; updateHUD();   // 丢一条命重生后血量回满
   if (G_.lives < 0) { showGameOver(); return; }
   var x = G_.bossActive ? G_.level.length - 760 : Math.max(G_.checkpoint, G_.camera + 70);
   G_.player = newPlayer(x, 300);
@@ -1204,7 +1231,7 @@ function update(dt) {
     }
     if (p.grounded && p.x > G_.checkpoint + 500 && !G_.bossActive) G_.checkpoint = p.x;
     if (keys.fire && p.fireCd <= 0) playerShoot();
-    if (p.y > H + 90) killPlayer();   // 掉坑
+    if (p.y > H + 90) fallInPit();   // 掉坑扣1颗心并回检查点，扣完才丢命
   }
 
   /* ----- 镜头 ----- */
